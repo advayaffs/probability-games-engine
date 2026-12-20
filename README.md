@@ -1,47 +1,62 @@
-# Probability & Expected Value Games Engine
+# Probability and expected value: a decision trainer and two classic results
 
-An interactive decision trainer that scores the quality of probabilistic choices separately from their random outcomes.
+**Question.** A good decision can lose and a bad one can win. How do you score the decision rather than the luck, and when is maximising expected value the wrong goal?
 
-## Overview
+**Answer.** The trainer scores each choice by the expected value it gave up, whatever the dice did. The analysis then shows where expected value misleads. With a 55% edge on even-money bets, staking 30% of your wealth each time raises expected wealth to 19 times the start over 100 bets, yet 69% of players end up losing money. The Kelly stake of 10% grows wealth fastest over time.
 
-A good decision can lose money and a poor decision can get lucky. This program explores that distinction using three small, fully enumerable probability games.
+## 1. The trainer
 
-## Games
+Each round offers a sure number of points or a gamble. You choose, and the program shows the expected value of each option and how much you gave up.
 
 | Game | Decision |
 |---|---|
-| Last roll | Keep the current die face or reroll once. |
-| Dice ticket | Take certain points or accept a payoff contingent on the sum of two dice. |
-| One counter missing | Take certain points or draw from a bag after observing one removed counter. |
+| Last roll | Keep your die face, or roll once more and take the new face. |
+| Dice ticket | Take sure points, or get 36 points if two dice sum to at least a target. |
+| One counter missing | Take sure points, or draw from a bag after one counter of a known colour was removed. |
 
-## Method
+Example (seed 7, choices 1, 2, 1): 24 points scored, 2 of 3 best choices, 6.57 expected points given up. In the third round, taking 2 sure points instead of an 8.57-point draw was the mistake, whatever the draw would have shown.
 
-For equally likely outcomes, expected value is the sum of the payouts divided by the number of outcomes. The program enumerates the outcomes (including repeated payouts), calculates the cash and risky alternatives, then scores the foregone EV as max(cash EV, play EV) − chosen EV. It tracks realized points separately from the number of EV-optimal choices.
+## 2. When should you stop rerolling?
+
+You roll a fair die and may reroll up to k times, keeping the last roll. Each value is found by working backwards: keep a face only if it beats the value of rolling again.
+
+| Rerolls left | Game value | Keep a first roll of at least |
+|---:|---:|---:|
+| 0 | 7/2 = 3.50 | any |
+| 1 | 17/4 = 4.25 | 4 |
+| 2 | 14/3 = 4.67 | 5 |
+| 3 | 89/18 = 4.94 | 5 |
+| 5 | 1709/324 = 5.27 | 6 |
+
+With one reroll left, rolling again is worth 3.5, so you keep 4, 5 and 6. The game is then worth (4 + 5 + 6 + 3 x 3.5) / 6 = 17/4. This is the simplest case of optimal stopping, the same idea behind when to exercise an American option.
+
+## 3. How much should you bet?
+
+You win 55% of even-money bets and stake a fixed share of your wealth on each of 100 bets. Expected wealth is exact; the rest comes from 20,000 simulated paths.
+
+| Stake | Growth per bet | Expected wealth | Median wealth | Ends below start |
+|---:|---:|---:|---:|---:|
+| 5% | 0.0037 | 1.65 | 1.46 | 24% |
+| **10% (Kelly)** | **0.0050** | 2.71 | **1.65** | 31% |
+| 20% | -0.0001 | 7.25 | 0.99 | 54% |
+| 30% | -0.0162 | 19.22 | 0.20 | 69% |
+| 50% | -0.0889 | 131.50 | 0.00 | 96% |
+
+Expected wealth keeps rising with the stake because a few lucky paths become enormous. The typical player does worst at high stakes, since a loss of 50% needs a gain of 100% to recover. The Kelly stake, p - (1 - p) = 10%, maximises the growth rate. Twice Kelly grows at about zero, and anything beyond that shrinks your wealth despite the edge.
 
 ## Run
 
 ```bash
-python ev_games.py
+python ev_games.py                  # play five rounds
 python ev_games.py --seed 7 --rounds 3
+python analysis.py                  # both tables, under a second
+pip install pytest && pytest -q
 ```
 
-Enter `1` to take the certain payout, `2` to play, or `q` to stop. The same seed and choices reproduce the same session.
+The tests check the reroll values against the hand calculation, check that the Kelly stake maximises growth, and check that every offer's outcomes and explanation agree.
 
-## Reproduced example
+Python 3.9+, standard library only.
 
-Seed 7, three rounds, choices `1`, `2`, `1`: 24 realized points, 2/3 best-EV decisions, and 6.57 total expected points foregone. See the complete transcript in `results/example_run.txt`.
+## Limitations
 
-A six-sided die reroll has EV 3.5; accepting an initial face of 1 would forgo 2.5 expected points. Realized results do not change which action had the larger expectation at the time of decision.
-
-## Limitations and next steps
-
-The trainer assumes a risk-neutral objective and equal-probability enumerated outcomes. It does not model bankroll constraints, risk aversion or repeated wealth effects. Extensions could introduce Bayesian updating, Kelly sizing and expected utility.
-
-## Files
-
-Python 3.9+; no third-party dependencies are required.
-
-- `ev_games.py`: the full implementation.
-- `example_run.txt`: output from the example run.
-
-This is a research and learning project, not a production system.
+The trainer assumes you care only about expected points. Real decisions also depend on risk, bankroll and repeated play, which is what the Kelly section begins to address.
